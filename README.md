@@ -273,7 +273,7 @@ I tested my review layer on the pipeline's 22 events and fixed a bug that cleare
 - [ ] Responsible AI considerations and human oversight are discussed
 - [ ] Every team member's contributions are documented for every week
 
-**Final commit / release:** [Commit hash or tag]
+**Final commit / release:** 08caff3
 
 ---
 
