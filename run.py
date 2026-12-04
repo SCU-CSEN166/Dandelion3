@@ -8,6 +8,7 @@ Give it any of:
     recording-time metadata when available, transcribed with Whisper)
   - a single audio/video file
   - an .xlsx of pre-supplied transcripts
+  - a .json file (list of message objects) or a .csv with a text column
 
 and it runs ingestion -> ASR (if needed) -> media cleanup -> relevance
 filtering -> attribute extraction -> event clustering -> deduplication ->
@@ -30,7 +31,7 @@ from run_hidden_tests import run_hidden_tests, write_results
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("input", type=Path, help="WhatsApp .txt export, folder of audio files, a single audio file, or an .xlsx of transcripts")
+    parser.add_argument("input", type=Path, help="WhatsApp .txt export, folder of audio files, a single audio file, an .xlsx of transcripts, or a .json/.csv of messages")
     parser.add_argument("--output", type=Path, default=Path("outputs/pipeline_output.csv"))
     parser.add_argument("--asr-model", default="openai/whisper-small")
     parser.add_argument("--relevance-model", default="facebook/bart-large-mnli")

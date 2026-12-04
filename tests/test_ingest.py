@@ -1,3 +1,5 @@
+import csv
+import json
 import sys
 from pathlib import Path
 
@@ -55,4 +57,41 @@ def test_real_audio_folder_end_to_end():
     # Ordered by real recording-time metadata, not filename sort.
     timestamps = [m["timestamp"] for m in messages]
     assert timestamps == sorted(timestamps)
+
+
+def test_load_from_json_accepts_text_aliases_and_defaults_missing_ids(tmp_path):
+    path = tmp_path / "msgs.json"
+    path.write_text(json.dumps([
+        {"id": 5, "sender": "Amina", "message": "Gave out 2 goats today."},
+        {"text": "lol anyone see the match", "timestamp": "2026-02-03"},
+    ]))
+    messages, media_only = load_messages(path)
+    assert media_only == []
+    assert messages[0] == {"id": 5, "timestamp": None, "sender": "Amina", "text": "Gave out 2 goats today."}
+    assert messages[1]["id"] == 1  # defaulted to its position, since 5 is already taken
+
+
+def test_load_from_json_rejects_colliding_ids(tmp_path):
+    path = tmp_path / "msgs.json"
+    path.write_text(json.dumps([
+        {"id": 1, "text": "first"},
+        {"text": "second"},  # defaults to id 1 -- collides with the explicit id above
+    ]))
+    with pytest.raises(ValueError):
+        load_messages(path)
+
+
+def test_load_from_csv_reads_text_column(tmp_path):
+    path = tmp_path / "msgs.csv"
+    with path.open("w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["id", "sender", "text"])
+        writer.writerow([1, "Brenda", "Conducted a training session for 14 mothers."])
+        writer.writerow([2, "Grace", "haha good one"])
+    messages, media_only = load_messages(path)
+    assert media_only == []
+    assert [m["text"] for m in messages] == [
+        "Conducted a training session for 14 mothers.",
+        "haha good one",
+    ]
     assert all(m["text"] for m in messages)

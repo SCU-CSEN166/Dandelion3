@@ -144,6 +144,10 @@ def run_hidden_tests(
             "activity_type": attributes.get("activity_type") or "",
             "participants": participants if participants is not None else "",
             "duplicate_of": duplicate_of,
+            # Not in FIELDS/the CSV -- kept on the in-memory rows only, for
+            # callers (like the web UI) that want to show how confident the
+            # relevance call was, e.g. next to chit-chat messages.
+            "confidence": message.get("confidence"),
         })
     return results
 
@@ -151,7 +155,7 @@ def run_hidden_tests(
 def write_results(results: list[dict], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=FIELDS)
+        writer = csv.DictWriter(stream, fieldnames=FIELDS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(results)
 

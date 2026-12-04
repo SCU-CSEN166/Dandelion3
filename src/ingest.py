@@ -7,6 +7,8 @@ accepts any of:
     available (via ffprobe), falling back to filesystem modification time
   - a single audio/video file
   - an .xlsx of pre-supplied transcripts (Sathvik/Ronav's existing format)
+  - a .json file holding a list of message objects, or a .csv with a
+    text/message/content column (and optional id/sender/timestamp columns)
 
 and returns a uniform `(messages, media_only_messages)` pair: a list of
 `{id, timestamp, sender, text}` dicts (timestamp/sender are `None` when
@@ -106,6 +108,66 @@ def load_from_xlsx(path: Path, sheet_name: str | None = None) -> tuple[list[dict
     return messages, []
 
 
+_TEXT_KEYS = ("text", "message", "content")
+_SENDER_KEYS = ("sender", "from", "author")
+_TIMESTAMP_KEYS = ("timestamp", "time", "date")
+
+
+def _record_to_message(item: dict, i: int, path: Path) -> dict:
+    raw_text = next((item[key] for key in _TEXT_KEYS if item.get(key)), None)
+    if raw_text is None:
+        raise ValueError(f"{path}: message {i} has no text/message/content field")
+    return {
+        "id": item.get("id", i),
+        "timestamp": next((item[key] for key in _TIMESTAMP_KEYS if item.get(key)), None),
+        "sender": next((item[key] for key in _SENDER_KEYS if item.get(key)), None),
+        "text": raw_text,
+    }
+
+
+def _records_to_messages(records: list[dict], path: Path) -> tuple[list[dict], list[dict]]:
+    from clean import clean_message_text, is_media_only
+
+    messages, media_only, seen_ids = [], [], set()
+    for i, item in enumerate(records):
+        if not isinstance(item, dict):
+            raise ValueError(f"{path}: each message must be a JSON/CSV object with named fields")
+        parsed = _record_to_message(item, i, path)
+        if parsed["id"] in seen_ids:
+            raise ValueError(f"{path}: duplicate message id {parsed['id']!r} -- give every message its own id")
+        seen_ids.add(parsed["id"])
+        cleaned_text = clean_message_text(parsed["text"])
+        if is_media_only(parsed["text"], cleaned_text):
+            media_only.append({k: parsed[k] for k in ("id", "sender", "timestamp")})
+            continue
+        messages.append({**parsed, "text": cleaned_text})
+    return messages, media_only
+
+
+def load_from_json(path: Path) -> tuple[list[dict], list[dict]]:
+    """A JSON file holding a list of message objects (or `{"messages": [...]}`),
+    each with a text field under `text`/`message`/`content` and optional
+    `id`/`sender`/`timestamp` (or common aliases)."""
+    import json
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("messages", [data])
+    if not isinstance(data, list):
+        raise ValueError(f"{path} must contain a JSON list of messages")
+    return _records_to_messages(data, path)
+
+
+def load_from_csv(path: Path) -> tuple[list[dict], list[dict]]:
+    """A CSV file with a `text`/`message`/`content` column and optional
+    `id`/`sender`/`timestamp` columns (or common aliases)."""
+    import csv
+
+    with path.open(newline="", encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    return _records_to_messages(rows, path)
+
+
 def load_messages(
     path: Path,
     asr_model: str = "openai/whisper-small",
@@ -119,6 +181,10 @@ def load_messages(
         return load_from_audio_dir(path, asr_model)
     if path.suffix.lower() == ".xlsx":
         return load_from_xlsx(path, sheet_name)
+    if path.suffix.lower() == ".json":
+        return load_from_json(path)
+    if path.suffix.lower() == ".csv":
+        return load_from_csv(path)
     if path.suffix.lower() in AUDIO_EXTS:
         from asr import Transcriber
 
