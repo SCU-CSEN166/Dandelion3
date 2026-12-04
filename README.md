@@ -237,14 +237,16 @@ I tested my review layer on the pipeline's 22 events and fixed a bug that cleare
 - **One meaningful failure:** No documentation's of how to run the project, no transcription for audio files, no way to input text file only the text that was passed in, no duplication check, no printed/outputted relevance. Real name did leak completely un-redacted. Field-type confusion error where it labels Whatsapp as an email and Mpesa as a phone number also some phone numbers show up as phone numbers and other as ID numbers. Activity type is barely populated only 2 out of 10 have an activity type despite the activity being explicitly stated in the text for most others.           
 - **One actionable recommendation:** Make the next input so that multiple texts can be passed through instead of one at a time. Standardizing the field names would be a quick fix. Trying to properly fix the redaction so no names are leaked should be a top priority to protect people's privacy. Adding relevance filtering before extraction could be good because not every message needs a full report. Lastly, investigate why activity type is not populated, as that is highly relevant information for classifying events.  
 - **Feedback received from another team:** The team said that our pipeline worked well but cited two issues. One is a known duplication issue that we have been trying to fix on one of our test sets. The other is a suggestion we will take into account is normalizing phone numbers upon input to make sure we catch them in the redaction, as we leaked one through on one of their test cases. 
+- **Phone numbers.** We checked two numbers in our synthetic chat. The anonymizer masked the number written with a `+254` prefix. The number written with dots between groups of digits stayed visible, so that format is still an open issue.
+- **Duplicates.** On the hidden set, the final run correctly linked message 2 to message 1 and message 10 to message 7. We still need to verify the duplicate problem the peer team saw on their own example.
 
 ### Responsible AI assessment
 - **Potential harms or affected users:** If we fail to properly redact all information, we could end up leaking to unwanted eyes. If they discuss a future event and it flags as a completed past event it may cause innaction in the future which would affect all receiving parties as well as the credibility of the institution. 
-- **Privacy and data handling:** All sensitive information is redacted before the output to ensure that nothing unwanted is leaked. 
-- **Reliability and unsupported claims:** If outputs have low confidence, we flag them and add them to a "check" list where a human can verify if the event is real or not. 
-- **Fairness, accessibility, and usability:** This system is fair. It is not currently accessible to blind people, as we have not added audio cues. Usability is currently good but since you have to be fairly tech-savvy to use it at the moment, we are going to add a frontend to allow for easier use. This will either be in the form of a web app or a desktop application. 
-- **Human oversight:** A human should review the flagged outputs to make sure the low-confidence results are still good.
-- **Remaining limitations:** All output should be trusted (unless flagged) and we have deployed everything except the frontend. 
+- **Privacy and data handling:** We redact personal information before export. A peer found a phone number that slipped through, so we still need to check the text before sharing it.
+- **Reliability and unsupported claims:** The review step flags missing fields, conflicting values, and low relevance confidence.
+- **Fairness, accessibility, and usability:** We haven't tested fairness across languages or accents. The local web app lets staff upload files and download results. We haven't tested its accessibility with blind users.
+- **Human oversight:** A human should review the flagged outputs. The final CSV and web app don't show the flags or their reasons yet, so staff should check the exported records against the source messages.
+- **Remaining limitations:** We still see missed redactions and duplicate errors. The web app runs locally.
 
 ### Final improvements and outcomes
 | Feedback / issue | Change made | Worked? (Yes / Partly / No) | Evidence | Remaining limitation |
@@ -264,14 +266,14 @@ I tested my review layer on the pipeline's 22 events and fixed a bug that cleare
 
 
 ### Final submission checklist
-- [ ] Code and final system/prototype are in the repository
-- [ ] Setup and run instructions are complete and tested
-- [ ] Data sources, model versions, and dependencies are documented
-- [ ] Evaluation results are reported and compared with the baseline
-- [ ] Important failures and limitations are explained
-- [ ] Hidden-test and peer-feedback findings are addressed
-- [ ] Responsible AI considerations and human oversight are discussed
-- [ ] Every team member's contributions are documented for every week
+- [x] Code and final system/prototype are in the repository
+- [x] Setup and run instructions are complete and tested
+- [x] Data sources, model versions, and dependencies are documented
+- [x] Evaluation results are reported and compared with the baseline
+- [x] Important failures and limitations are explained
+- [x] Hidden-test and peer-feedback findings are addressed
+- [x] Responsible AI considerations and human oversight are discussed
+- [x] Every team member's contributions are documented for every week
 
 **Final commit / release:** 08caff3
 
@@ -280,28 +282,36 @@ I tested my review layer on the pipeline's 22 events and fixed a bug that cleare
 ## Setup and Reproducibility (keep updated)
 
 ### Requirements
-Python 3.9+, `ffmpeg` installed (for audio), everything else in `requirements.txt` (transformers, torch, sentence-transformers, openpyxl). No GPU needed, models just download automatically the first time you run something.
+We tested with Python 3.10. For audio input, install `ffmpeg` and make sure it's on your path. The pipeline runs on CPU and downloads its models on the first run.
 
 ### Installation
+From the repository root, use a Python 3.10 interpreter to create the environment.
+
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### Run the system
+Run the full pipeline on the 10 transcripts included in the repository.
+
+```bash
+python run.py hidden_test_transcripts.xlsx --output outputs/pipeline_output.csv
+```
+
+The CSV has one row per message. On this workbook, the pipeline classified 8 messages as events and 2 as chit-chat. It marked 2 of the 8 event messages as duplicates. You can also pass a WhatsApp text export, a JSON or CSV message file, a single recording, or a folder of recordings.
+
+### Run evaluation
+To measure relevance on the labeled synthetic chat, run the classifier with its gold labels.
+
 ```bash
 python src/relevance_classifier.py \
   --input data/synthetic/whatsapp_export.txt \
-  --output outputs/relevance_predictions.jsonl
+  --output outputs/relevance_predictions.jsonl \
+  --gold data/synthetic/gold_labels.jsonl
 ```
 
-### Run evaluation
-```bash
-python run.py <input>
-```
-`<input>` can be a folder of voice-note audio files, a WhatsApp .txt export, a single audio file, or an .xlsx of transcripts (it figures out which). Runs everything (ASR, relevance, extraction, clustering, dedup, anonymization, review flagging) and writes one output CSV.
-
-To run the hidden set through Whisper while preserving the workbook's message IDs and row order, point `--audio-dir` at the folder containing the recordings listed in the `audio_file` column.
+If you have the original recordings, point `--audio-dir` at the folder containing the files listed in the workbook's `audio_file` column. This runs the hidden set through Whisper and preserves the message IDs and row order.
 
 ```bash
 python src/run_hidden_tests.py \
@@ -313,17 +323,18 @@ python src/run_hidden_tests.py \
 In audio mode, the workbook supplies the message IDs and filenames. Whisper generates the text used by the downstream models. Use `--asr-model` to select a model (default `openai/whisper-small`). Adding `--check-input` verifies the recording paths and exits before transcription. Omit `--audio-dir` to run the downstream models on the stored `transcript` column.
 
 ### Run Local Webapp
-For a no terminal option you can first run:
+With the virtual environment active, launch the app from the repository root.
+
 ```bash
-cd webapp && streamlit run app.py
+(cd webapp && python -m streamlit run app.py)
 ```
-This opens a localhost webapp that you can drag and drop and export from.
+Open the local URL, upload `hidden_test_transcripts.xlsx`, and select **Run pipeline**. You can download the full CSV or export the events with duplicate reports grouped together.
 
 ### Run tests
 ```bash
 python -m pytest tests/ -v
 ```
-54 tests cover the pipeline. Tests that use real models may need to download them on the first run.
+On Python 3.10, 64 tests passed. One audio integration test was skipped because the original recordings were unavailable.
 
 ### Repository structure
 ```text
