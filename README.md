@@ -312,6 +312,13 @@ python src/run_hidden_tests.py \
 
 In audio mode, the workbook supplies the message IDs and filenames. Whisper generates the text used by the downstream models. Use `--asr-model` to select a model (default `openai/whisper-small`). Adding `--check-input` verifies the recording paths and exits before transcription. Omit `--audio-dir` to run the downstream models on the stored `transcript` column.
 
+### Run Local Webapp
+For a no terminal option you can first run:
+```bash
+cd webapp && streamlit run app.py
+```
+This opens a localhost webapp that you can drag and drop and export from.
+
 ### Run tests
 ```bash
 python -m pytest tests/ -v
@@ -323,11 +330,11 @@ python -m pytest tests/ -v
 Dandelion3/
 ├── README.md
 ├── requirements.txt
-├── run.py              # one command, runs the whole pipeline
+├── run.py              # runs entire pipeline
 ├── data/
 ├── src/                 # ingestion, ASR, relevance, extraction, clustering, dedup, anonymization, review
 ├── tests/
+├── webapp/              # Streamlit webapp
 └── outputs/
-```
 
 
