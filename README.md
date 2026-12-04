@@ -18,10 +18,10 @@ All project data is **synthetic**. The team writes example activity reports and 
 All names, ages, locations, and phone numbers in these messages are made up. We still anonymize them before including them in README examples. No real PII, credentials, or API keys are committed. Synthetic audio and text are stored in `data/synthetic/`; raw recordings are gitignored, and only anonymized examples are checked in.
 
 ### Known limitations
-- Sathvik's message parser and Roland's relevance classifier are implemented; ASR, anonymization, event segmentation, attribute extraction, dedup, and confidence routing are not built yet.
-- The relevance classifier has only been tested on 24 team-written synthetic messages — too small to trust the 0.957 F1 as a real estimate yet.
-- Our synthetic data may not reflect messages that mix English with Swahili or Dholuo, background noise, overlapping speakers, or the activity categories Dandelion Africa uses.
-- We can only test accents spoken by the volunteers we find (no audio data yet — text only so far).
+- We have no access to Dandelion Africa's real whatsapp data or voice notes so the results are not yet confirmed on real field reports
+- Deduplication still has a false-positive/false-negative tension since a flag similarity threshold misses some paraghrased duplicates of the same event
+- PII/location redaction over redacts brand and loadwords and can miss multiword place names split across an odd connector word
+- The webapp only runs locally and is not deployed yet.
 
 ## Week 5 — Scope: Project Plan
 
