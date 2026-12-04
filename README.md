@@ -4,7 +4,7 @@
 **Challenge:** Dandelion Africa  
 **Team members:** Roland Breise, Sathvik Kumar, Ronav Poonekar  
 **Repository:** [Dandelion3](https://github.com/SCU-CSEN166/Dandelion3)  
-**Last updated:** 2026-10-30
+**Last updated:** 2026-12-4
 
 > **How to use this README:** Maintain this single file throughout the project. Complete the Week 5 project plan first, then update the appropriate weekly section before each milestone. Be specific and honest: describe what you attempted, what worked, what did not work, and what evidence supports your conclusions. For every week, document each member's actual contribution. If a task was not completed, explain the blocker and next step. Do not include private or sensitive data in this public README.
 
